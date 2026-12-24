@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Question 1: Synchronous Signals — AccuKnox Django Assignment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="eyebrow">Topic 1 · Question 1</p>
+  <h1>Are Django signals executed synchronously or asynchronously?</h1>
+  <p class="subtitle">
+    By default, Django signals execute <strong>synchronously</strong>. Control
+    does not return from <code class="inline-code">save()</code> until every
+    connected <code class="inline-code">post_save</code> receiver finishes.
+  </p>
+</div>
+
+<div class="answer-banner">
+  <p>
+    <strong>How this proof works:</strong> Creating a
+    <code class="inline-code">SyncSignalRun</code> captures a monotonic caller
+    timestamp before <code class="inline-code">super().save()</code> and after
+    it returns. The <code class="inline-code">post_save</code> receiver sleeps
+    for the configured delay and logs its own start and finish timestamps.
+  </p>
+</div>
+
+<div class="stack">
+  <div class="grid-asymmetric">
+    <section class="card" aria-labelledby="sync-form-title">
+      <h2 id="sync-form-title">Run Synchronous Proof</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          {{ form.name }}
+          {% if form.name.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.name.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.delay_ms.id_for_label }}">{{ form.delay_ms.label }}</label>
+          {{ form.delay_ms }}
+          <span class="help-text">{{ form.delay_ms.help_text }}</span>
+          {% if form.delay_ms.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.delay_ms.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <button class="btn btn-primary" type="submit">Execute proof</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="sync-result-title">
+      <div class="card-header">
+        <h2 id="sync-result-title">Latest Proof Result</h2>
+        {% if latest_result %}
+          {% if latest_result.is_proven %}
+            <span class="badge badge-success">Proven: {{ latest_result.verdict }}</span>
+          {% else %}
+            <span class="badge badge-error">{{ latest_result.verdict }}</span>
+          {% endif %}
+        {% else %}
+          <span class="badge badge-neutral">Awaiting run</span>
+        {% endif %}
+      </div>
+
+      {% if latest_result %}
+        <div class="metrics-row">
+          <div class="metric">
+            <div class="metric-label">Caller elapsed</div>
+            <div class="metric-value">{{ latest_result.caller_duration_ms }} ms</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Receiver elapsed</div>
+            <div class="metric-value">{{ latest_result.receiver_duration_ms }} ms</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Configured delay</div>
+            <div class="metric-value">{{ latest_result.delay_ms }} ms</div>
+          </div>
+        </div>
+
+        <ol class="timeline" aria-label="Execution timeline">
+          {% for event in latest_result.timeline %}
+            <li class="timeline-item">
+              <div class="timeline-title">
+                <span>{{ event.label }}</span>
+                <span class="mono">+{{ event.offset_ms }} ms</span>
+              </div>
+              <div class="timeline-meta">{{ event.step }} · {{ event.timestamp }}</div>
+            </li>
+          {% endfor %}
+        </ol>
+
+        <p class="note-text">
+          Ordering check (<code class="inline-code">caller_start &lt;= receiver_start &lt; receiver_end &lt;= caller_end</code>):
+          <strong>{{ latest_result.ordering_valid|yesno:"Pass,Fail" }}</strong> ·
+          Caller waited for delay:
+          <strong>{{ latest_result.elapsed_covers_delay|yesno:"Pass,Fail" }}</strong>
+        </p>
+      {% else %}
+        <p class="empty-state">
+          Submit the form to execute <code class="inline-code">SyncSignalRun.save()</code>
+          and inspect the measured monotonic execution order.
+        </p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="sync-history-title">
+    <h2 id="sync-history-title">Recent Persisted Runs</h2>
+    {% if recent_runs %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Delay</th>
+              <th>Caller elapsed</th>
+              <th>Receiver elapsed</th>
+              <th>Ordering</th>
+              <th>Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in recent_runs %}
+              <tr>
+                <td class="mono nowrap">#{{ run.id }}</td>
+                <td>{{ run.name }}</td>
+                <td class="mono nowrap">{{ run.delay_ms }} ms</td>
+                <td class="mono nowrap">{{ run.caller_duration_ms }} ms</td>
+                <td class="mono nowrap">{{ run.receiver_duration_ms }} ms</td>
+                <td class="nowrap">{{ run.ordering_valid|yesno:"Valid,Invalid" }}</td>
+                <td class="nowrap">
+                  {% if run.is_proven %}
+                    <span class="badge badge-success">{{ run.verdict }}</span>
+                  {% else %}
+                    <span class="badge badge-error">{{ run.verdict }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No synchronous proof runs have been saved yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="sync-code-title">
+    <div class="card-header">
+      <h2 id="sync-code-title">Core Signal Receiver (<code class="inline-code">signals_demo/signals.py</code>)</h2>
+    </div>
+    <pre class="code-block"><code>@receiver(post_save, sender=SyncSignalRun)
+def handle_sync_signal_run_created(sender, instance, created, using="default", **kwargs):
+    if not created:
+        return
+    receiver_started_ns = time.monotonic_ns()
+    time.sleep(max(0, min(int(instance.delay_ms), 3000)) / 1000.0)
+    receiver_finished_ns = time.monotonic_ns()
+    SyncSignalLog.objects.using(using).create(
+        run=instance,
+        receiver_started_ns=receiver_started_ns,
+        receiver_finished_ns=receiver_finished_ns,
+        ...,
+    )</code></pre>
+  </section>
+</div>
+{% endblock %}

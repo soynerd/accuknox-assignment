@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Overview — AccuKnox Django Assignment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="eyebrow">Django Trainee Assessment</p>
+  <h1>Assignment Solutions &amp; Live Proofs</h1>
+  <p class="subtitle">
+    Interactive Django project demonstrating default Django Signals behavior
+    (synchrony, threading, and database transactions) and the custom iterable
+    <code class="inline-code">Rectangle</code> class.
+  </p>
+</div>
+
+<div class="stack">
+  <section aria-labelledby="topic-signals">
+    <h2 id="topic-signals">Topic 1: Django Signals</h2>
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <h3>Question 1: Synchronous Execution</h3>
+          <span class="badge badge-success">Synchronous</span>
+        </div>
+        <p class="empty-state">
+          By default, Django signals execute synchronously. The caller's
+          <code class="inline-code">save()</code> blocks until the connected
+          <code class="inline-code">post_save</code> receiver finishes.
+        </p>
+        <div class="card-footer">
+          <span class="note-text" style="margin:0;">Persisted runs: <strong class="mono">{{ sync_count }}</strong></span>
+          <a class="btn btn-primary" href="{% url 'signals_demo:sync_proof' %}">Run proof</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h3>Question 2: Same Thread</h3>
+          <span class="badge badge-success">Same Thread</span>
+        </div>
+        <p class="empty-state">
+          By default, Django signals execute in the exact same thread as the
+          caller, matching thread name, <code class="inline-code">get_ident()</code>,
+          and <code class="inline-code">get_native_id()</code>.
+        </p>
+        <div class="card-footer">
+          <span class="note-text" style="margin:0;">Persisted runs: <strong class="mono">{{ thread_count }}</strong></span>
+          <a class="btn btn-primary" href="{% url 'signals_demo:thread_proof' %}">Run proof</a>
+        </div>
+      </article>
+
+      <article class="card" style="grid-column: 1 / -1;">
+        <div class="card-header">
+          <h3>Question 3: Same Database Transaction</h3>
+          <span class="badge badge-success">Same Transaction</span>
+        </div>
+        <p class="empty-state">
+          When the caller is inside <code class="inline-code">transaction.atomic()</code>,
+          Django <code class="inline-code">post_save</code> receivers share that
+          same database transaction. An exception raised after
+          <code class="inline-code">save()</code> rolls back both the caller's
+          row and the receiver's audit row together.
+        </p>
+        <div class="card-footer">
+          <span class="note-text" style="margin:0;">
+            Current SQLite rows — Records: <strong class="mono">{{ transaction_counts.transaction_record_count }}</strong>,
+            Audit logs: <strong class="mono">{{ transaction_counts.transaction_audit_log_count }}</strong>
+          </span>
+          <a class="btn btn-primary" href="{% url 'signals_demo:transaction_proof' %}">Run proof</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="topic-classes">
+    <h2 id="topic-classes">Topic 2: Custom Classes in Python</h2>
+    <article class="card">
+      <div class="card-header">
+        <h3>Iterable <code class="inline-code">Rectangle</code> Class</h3>
+        <span class="badge badge-neutral">Python Class</span>
+      </div>
+      <p class="empty-state">
+        Initialized with positive integer <code class="inline-code">length</code>
+        and <code class="inline-code">width</code>. Iterating yields
+        <code class="inline-code">{'length': &lt;VALUE_OF_LENGTH&gt;}</code>
+        followed by
+        <code class="inline-code">{'width': &lt;VALUE_OF_WIDTH&gt;}</code>,
+        and supports repeated iteration.
+      </p>
+      <div class="card-footer">
+        <span class="note-text" style="margin:0;">Source: <code class="inline-code">rectangle_demo/rectangle.py</code></span>
+        <a class="btn btn-primary" href="{% url 'rectangle_demo:index' %}">Try Rectangle</a>
+      </div>
+    </article>
+  </section>
+</div>
+{% endblock %}

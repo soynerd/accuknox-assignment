@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Rectangle Custom Class — AccuKnox Django Assignment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="eyebrow">Topic 2 · Custom Classes in Python</p>
+  <h1>Iterable <code class="inline-code">Rectangle</code> Class</h1>
+  <p class="subtitle">
+    Requires integer <code class="inline-code">length</code> and
+    <code class="inline-code">width</code>. Iterating yields
+    <code class="inline-code">{'length': &lt;VALUE_OF_LENGTH&gt;}</code>
+    followed by
+    <code class="inline-code">{'width': &lt;VALUE_OF_WIDTH&gt;}</code>.
+  </p>
+</div>
+
+<div class="stack">
+  <div class="grid-asymmetric">
+    <section class="card" aria-labelledby="rect-form-title">
+      <h2 id="rect-form-title">Instantiate &amp; Iterate</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="{{ form.length.id_for_label }}">{{ form.length.label }}</label>
+          {{ form.length }}
+          <span class="help-text">{{ form.length.help_text }}</span>
+          {% if form.length.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.length.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.width.id_for_label }}">{{ form.width.label }}</label>
+          {{ form.width }}
+          <span class="help-text">{{ form.width.help_text }}</span>
+          {% if form.width.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.width.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <button class="btn btn-primary" type="submit">Iterate Rectangle</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="rect-result-title">
+      <div class="card-header">
+        <h2 id="rect-result-title">Iteration Output</h2>
+        {% if result %}
+          <span class="badge badge-success">Reusable: {{ result.reusable|yesno:"Yes,No" }}</span>
+        {% endif %}
+      </div>
+
+      {% if result %}
+        <div class="metric" style="margin-bottom: 16px;">
+          <div class="metric-label">Instance representation</div>
+          <div class="metric-value">{{ result.repr }}</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Step</th>
+                <th>Yielded value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in result.formatted_items %}
+                <tr>
+                  <td class="mono">Iteration {{ forloop.counter }}</td>
+                  <td class="mono">{{ item }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <p class="note-text">
+          Second iteration on the same instance produced identical output:<br>
+          <code class="inline-code nowrap" style="display:inline-block;margin-top:6px;">{{ result.second_pass_items }}</code>
+        </p>
+      {% else %}
+        <p class="empty-state">
+          Fix the validation errors and submit positive integer values for
+          <code class="inline-code">length</code> and <code class="inline-code">width</code>.
+        </p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="rect-code-title">
+    <div class="card-header">
+      <h2 id="rect-code-title">Implementation (<code class="inline-code">rectangle_demo/rectangle.py</code>)</h2>
+    </div>
+    <pre class="code-block"><code>class Rectangle:
+    def __init__(self, length: int, width: int) -> None:
+        if isinstance(length, bool) or not isinstance(length, int):
+            raise TypeError("length must be an integer.")
+        if isinstance(width, bool) or not isinstance(width, int):
+            raise TypeError("width must be an integer.")
+        if length &lt;= 0:
+            raise ValueError("length must be a positive integer.")
+        if width &lt;= 0:
+            raise ValueError("width must be a positive integer.")
+        self.length = length
+        self.width = width
+
+    def __iter__(self) -> Iterator[dict[str, int]]:
+        yield {"length": self.length}
+        yield {"width": self.width}
+
+    def __repr__(self) -> str:
+        return f"Rectangle(length={self.length}, width={self.width})"</code></pre>
+    <p class="note-text">
+      Note: The assignment PDF writes <code class="inline-code">{width: &lt;VALUE_OF_WIDTH&gt;}</code>
+      without quotes around <code class="inline-code">width</code>; this implementation
+      uses the valid string key <code class="inline-code">'width'</code>.
+    </p>
+  </section>
+</div>
+{% endblock %}

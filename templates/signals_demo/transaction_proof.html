@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Question 3: Same Transaction — AccuKnox Django Assignment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="eyebrow">Topic 1 · Question 3</p>
+  <h1>By default do Django signals run in the same database transaction as the caller?</h1>
+  <p class="subtitle">
+    Yes. When the caller executes inside
+    <code class="inline-code">transaction.atomic()</code>, connected
+    <code class="inline-code">post_save</code> receivers share that exact same
+    database transaction.
+  </p>
+</div>
+
+<div class="answer-banner">
+  <p>
+    <strong>How this proof works:</strong> Inside
+    <code class="inline-code">with transaction.atomic():</code>, the caller
+    creates a <code class="inline-code">TransactionRecord</code>. Its
+    <code class="inline-code">post_save</code> receiver inserts a related
+    <code class="inline-code">TransactionAuditLog</code> and confirms
+    <code class="inline-code">connection.in_atomic_block</code> is
+    <code class="inline-code">True</code>. Raising an exception rolls back
+    <strong>both</strong> rows together.
+  </p>
+</div>
+
+<div class="stack">
+  <div class="grid-asymmetric">
+    <section class="card" aria-labelledby="tx-form-title">
+      <h2 id="tx-form-title">Run Transaction Proof</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="{{ form.label.id_for_label }}">{{ form.label.label }}</label>
+          {{ form.label }}
+          {% if form.label.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.label.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <div class="form-group">
+          <div class="checkbox-row">
+            {{ form.simulate_error }}
+            <label for="{{ form.simulate_error.id_for_label }}">{{ form.simulate_error.label }}</label>
+          </div>
+          <span class="help-text">{{ form.simulate_error.help_text }}</span>
+        </div>
+        <button class="btn btn-primary" type="submit">Execute proof</button>
+      </form>
+
+      <div class="card-subtle" style="margin-top: 20px;">
+        <h3>Current SQLite Table Counts</h3>
+        <div class="metrics-row-2" style="margin-bottom:0;">
+          <div class="metric" style="background: var(--surface);">
+            <div class="metric-label">TransactionRecord</div>
+            <div class="metric-value">{{ live_counts.transaction_record_count }}</div>
+          </div>
+          <div class="metric" style="background: var(--surface);">
+            <div class="metric-label">TransactionAuditLog</div>
+            <div class="metric-value">{{ live_counts.transaction_audit_log_count }}</div>
+          </div>
+        </div>
+        <p class="note-text">
+          Rollback runs intentionally leave these counts unchanged because both inserts are rolled back.
+        </p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="tx-result-title">
+      <div class="card-header">
+        <h2 id="tx-result-title">Latest Proof Result</h2>
+        {% if latest_result %}
+          {% if latest_result.is_proven %}
+            {% if latest_result.simulate_error %}
+              <span class="badge badge-success">Proven: Rolled Back</span>
+            {% else %}
+              <span class="badge badge-warn">Control: Committed</span>
+            {% endif %}
+          {% else %}
+            <span class="badge badge-error">{{ latest_result.verdict }}</span>
+          {% endif %}
+        {% else %}
+          <span class="badge badge-neutral">Awaiting run</span>
+        {% endif %}
+      </div>
+
+      {% if latest_result %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Stage / Check</th>
+                <th>TransactionRecord</th>
+                <th>TransactionAuditLog</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Count before <code class="inline-code">atomic()</code></td>
+                <td class="mono">{{ latest_result.counts_before.transaction_record_count }}</td>
+                <td class="mono">{{ latest_result.counts_before.transaction_audit_log_count }}</td>
+              </tr>
+              <tr>
+                <td>Count inside <code class="inline-code">atomic()</code></td>
+                <td class="mono">{{ latest_result.counts_inside.transaction_record_count }}</td>
+                <td class="mono">{{ latest_result.counts_inside.transaction_audit_log_count }}</td>
+              </tr>
+              <tr>
+                <td>Count after <code class="inline-code">atomic()</code></td>
+                <td class="mono">{{ latest_result.counts_after.transaction_record_count }}</td>
+                <td class="mono">{{ latest_result.counts_after.transaction_audit_log_count }}</td>
+              </tr>
+              <tr>
+                <td class="nowrap">Assigned PK inside tx</td>
+                <td class="mono nowrap">#{{ latest_result.record_id }}</td>
+                <td class="mono nowrap">#{{ latest_result.audit_log_id }}</td>
+              </tr>
+              <tr>
+                <td>Exists in DB after exit</td>
+                <td class="mono">{{ latest_result.record_exists_after }}</td>
+                <td class="mono">{{ latest_result.audit_log_exists_after }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="note-text">
+          Receiver executed: <strong>{{ latest_result.receiver_executed }}</strong> ·
+          <code class="inline-code">connection.in_atomic_block</code>:
+          <strong>{{ latest_result.in_atomic_block }}</strong> ·
+          Visible inside receiver:
+          <strong>{{ latest_result.audit_log_visible_in_receiver }}</strong> ·
+          Exception raised: <strong>{{ latest_result.exception_raised }}</strong>
+        </p>
+        {% if latest_result.exception_message %}
+          <p class="note-text mono">{{ latest_result.exception_message }}</p>
+        {% endif %}
+      {% else %}
+        <p class="empty-state">
+          Submit the form with the checkbox enabled to verify rollback, or unchecked
+          for a commit control where both rows persist.
+        </p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="tx-code-title">
+    <div class="card-header">
+      <h2 id="tx-code-title">Core Transaction Proof (<code class="inline-code">signals_demo/services.py</code>)</h2>
+    </div>
+    <pre class="code-block"><code>with transaction.atomic():
+    record = TransactionRecord.objects.create(label=cleaned_label)
+    # post_save receiver runs here with connection.in_atomic_block == True
+    # and creates TransactionAuditLog(record=record, ...)
+    if simulate_error:
+        raise _SimulatedRollbackError(
+            "Simulated error after save() to trigger transaction rollback."
+        )
+# Outside atomic(): both record and audit_log are rolled back when simulate_error=True.</code></pre>
+    <p class="note-text">
+      Note: When Django runs in default autocommit mode outside an explicit
+      <code class="inline-code">transaction.atomic()</code> block, the caller's
+      INSERT is already committed before <code class="inline-code">post_save</code>
+      runs. To defer side effects until after a transaction commits, use
+      <code class="inline-code">transaction.on_commit()</code>.
+    </p>
+  </section>
+</div>
+{% endblock %}

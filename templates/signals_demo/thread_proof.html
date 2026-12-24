@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Question 2: Same Thread — AccuKnox Django Assignment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="eyebrow">Topic 1 · Question 2</p>
+  <h1>Do Django signals run in the same thread as the caller?</h1>
+  <p class="subtitle">
+    Yes. By default, Django dispatches signal receivers directly on the
+    <strong>caller's thread</strong> with no background thread pool.
+  </p>
+</div>
+
+<div class="answer-banner">
+  <p>
+    <strong>How this proof works:</strong> The caller captures
+    <code class="inline-code">threading.current_thread().name</code>,
+    <code class="inline-code">threading.get_ident()</code>, and
+    <code class="inline-code">threading.get_native_id()</code> before
+    <code class="inline-code">super().save()</code>. The
+    <code class="inline-code">post_save</code> receiver captures those same
+    identifiers into <code class="inline-code">ThreadSignalLog</code>.
+  </p>
+</div>
+
+<div class="stack">
+  <section class="card" aria-labelledby="thread-form-title">
+    <h2 id="thread-form-title">Run Thread Identity Proof</h2>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="inline-form-row">
+        <div class="form-group">
+          <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          {{ form.name }}
+        </div>
+        <button class="btn btn-primary" type="submit">Execute proof</button>
+      </div>
+      {% if form.name.errors %}
+        <ul class="field-errors" role="alert">
+          {% for error in form.name.errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="thread-result-title">
+    <div class="card-header">
+      <h2 id="thread-result-title">Latest Proof Result</h2>
+      {% if latest_result %}
+        {% if latest_result.same_thread %}
+          <span class="badge badge-success">Proven: {{ latest_result.verdict }}</span>
+        {% else %}
+          <span class="badge badge-error">{{ latest_result.verdict }}</span>
+        {% endif %}
+      {% else %}
+        <span class="badge badge-neutral">Awaiting run</span>
+      {% endif %}
+    </div>
+
+    {% if latest_result %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="nowrap">Identifier</th>
+              <th>Caller</th>
+              <th>post_save Receiver</th>
+              <th class="nowrap">Match</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="nowrap">Thread name</td>
+              <td class="mono">{{ latest_result.caller_thread_name }}</td>
+              <td class="mono">{{ latest_result.receiver_thread_name }}</td>
+              <td class="nowrap">{% if latest_result.caller_thread_name == latest_result.receiver_thread_name %}<span class="badge badge-success">Match</span>{% else %}<span class="badge badge-error">Diff</span>{% endif %}</td>
+            </tr>
+            <tr>
+              <td class="nowrap">Python thread ID</td>
+              <td class="mono nowrap">{{ latest_result.caller_thread_id }}</td>
+              <td class="mono nowrap">{{ latest_result.receiver_thread_id }}</td>
+              <td class="nowrap">{% if latest_result.caller_thread_id == latest_result.receiver_thread_id %}<span class="badge badge-success">Match</span>{% else %}<span class="badge badge-error">Diff</span>{% endif %}</td>
+            </tr>
+            <tr>
+              <td class="nowrap">OS native thread ID</td>
+              <td class="mono nowrap">{{ latest_result.caller_native_id }}</td>
+              <td class="mono nowrap">{{ latest_result.receiver_native_id }}</td>
+              <td class="nowrap">{% if latest_result.caller_native_id == latest_result.receiver_native_id %}<span class="badge badge-success">Match</span>{% else %}<span class="badge badge-error">Diff</span>{% endif %}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">
+        Submit the form to record and compare caller vs. receiver thread identifiers.
+      </p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="thread-history-title">
+    <h2 id="thread-history-title">Recent Persisted Runs</h2>
+    {% if recent_runs %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Caller thread ID</th>
+              <th>Receiver thread ID</th>
+              <th>Thread name</th>
+              <th>Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in recent_runs %}
+              <tr>
+                <td class="mono nowrap">#{{ run.id }}</td>
+                <td>{{ run.name }}</td>
+                <td class="mono nowrap">{{ run.caller_thread_id }}</td>
+                <td class="mono nowrap">{{ run.receiver_thread_id }}</td>
+                <td class="mono nowrap">{{ run.caller_thread_name }}</td>
+                <td class="nowrap">
+                  {% if run.same_thread %}
+                    <span class="badge badge-success">{{ run.verdict }}</span>
+                  {% else %}
+                    <span class="badge badge-error">{{ run.verdict }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No thread proof runs have been saved yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="thread-code-title">
+    <div class="card-header">
+      <h2 id="thread-code-title">Core Signal Receiver (<code class="inline-code">signals_demo/signals.py</code>)</h2>
+    </div>
+    <pre class="code-block"><code>@receiver(post_save, sender=ThreadSignalRun)
+def handle_thread_signal_run_created(sender, instance, created, using="default", **kwargs):
+    if not created:
+        return
+    current = threading.current_thread()
+    ThreadSignalLog.objects.using(using).create(
+        run=instance,
+        receiver_thread_name=current.name,
+        receiver_thread_id=threading.get_ident(),
+        receiver_native_id=threading.get_native_id(),
+    )</code></pre>
+  </section>
+</div>
+{% endblock %}

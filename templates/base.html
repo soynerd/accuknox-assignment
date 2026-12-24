@@ -1,0 +1,51 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AccuKnox Django Assignment{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181e25'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-size='14' font-weight='700' fill='%23ffffff'%3EAK%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{% url 'home' %}">
+        <span class="brand-mark">AK</span>
+        <span>AccuKnox Django Assignment</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a class="nav-link {% if active_nav == 'home' %}active{% endif %}"
+           href="{% url 'home' %}"
+           {% if active_nav == 'home' %}aria-current="page"{% endif %}>Overview</a>
+        <a class="nav-link {% if active_nav == 'sync' %}active{% endif %}"
+           href="{% url 'signals_demo:sync_proof' %}"
+           {% if active_nav == 'sync' %}aria-current="page"{% endif %}>Sync (Q1)</a>
+        <a class="nav-link {% if active_nav == 'thread' %}active{% endif %}"
+           href="{% url 'signals_demo:thread_proof' %}"
+           {% if active_nav == 'thread' %}aria-current="page"{% endif %}>Thread (Q2)</a>
+        <a class="nav-link {% if active_nav == 'transaction' %}active{% endif %}"
+           href="{% url 'signals_demo:transaction_proof' %}"
+           {% if active_nav == 'transaction' %}aria-current="page"{% endif %}>Transaction (Q3)</a>
+        <a class="nav-link {% if active_nav == 'rectangle' %}active{% endif %}"
+           href="{% url 'rectangle_demo:index' %}"
+           {% if active_nav == 'rectangle' %}aria-current="page"{% endif %}>Rectangle</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Django 5.2 · SQLite · CSRF-protected forms &amp; JSON endpoints</span>
+      <span><a href="/admin/">Django Admin</a></span>
+    </div>
+  </footer>
+</body>
+</html>
